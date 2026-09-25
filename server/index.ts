@@ -284,6 +284,24 @@ async function readJson(request: IncomingMessage) {
   for await (const chunk of request) body += String(chunk);
   return JSON.parse(body || "{}");
 }
+async function serveManagedStorage(requestPath: string, response: import("node:http").ServerResponse) {
+  if (!requestPath.startsWith("/manus-storage/")) return false;
+  const key = requestPath.slice("/manus-storage/".length);
+  const forgeBaseUrl = (process.env.BUILT_IN_FORGE_API_URL || "").replace(/\/+$/, "");
+  const forgeKey = process.env.BUILT_IN_FORGE_API_KEY;
+  if (!key || !forgeBaseUrl || !forgeKey) { response.writeHead(500, { "content-type": "text/plain" }); response.end("Storage proxy not configured"); return true; }
+  try {
+    const forgeUrl = new URL("v1/storage/presign/get", forgeBaseUrl + "/");
+    forgeUrl.searchParams.set("path", key);
+    const forgeResponse = await fetch(forgeUrl, { headers: { Authorization: `Bearer ${forgeKey}` } });
+    if (!forgeResponse.ok) { response.writeHead(502, { "content-type": "text/plain" }); response.end("Storage backend error"); return true; }
+    const payload = await forgeResponse.json() as { url?: string };
+    if (!payload.url) { response.writeHead(502, { "content-type": "text/plain" }); response.end("Empty signed URL"); return true; }
+    response.writeHead(307, { Location: payload.url, "cache-control": "no-store" });
+    response.end();
+  } catch { response.writeHead(502, { "content-type": "text/plain" }); response.end("Storage proxy error"); }
+  return true;
+}
 function sessionCookie(token: string, request: IncomingMessage, maxAge = 2592000) { return `limitless_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${process.env.NODE_ENV === "production" || request.headers["x-forwarded-proto"] === "https" ? "; Secure" : ""}`; }
 function validCredentials(body: any) {
   return typeof body?.username === "string" && /^[a-z0-9_]{3,20}$/.test(body.username) && typeof body?.password === "string" && body.password.length >= 8;
@@ -338,6 +356,7 @@ const httpServer = createServer(async (request, response) => {
     return;
   }
   if (requestPath === "/api/auth/logout" && request.method === "POST") { await deleteSession(cookies(request).limitless_session); jsonResponse(response, 200, { ok: true }, { "set-cookie": sessionCookie("", request, 0) }); return; }
+  if (await serveManagedStorage(requestPath, response)) return;
   const safePath = normalize(requestPath).replace(/^([.][.][/\\])+/, "");
   const file = join(dist, safePath === "/" ? "index.html" : safePath);
   const target = existsSync(file) && statSync(file).isFile() ? file : join(dist, "index.html");
