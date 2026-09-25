@@ -1,0 +1,13 @@
+const port = process.env.PORT || "8787";
+const open = () => new Promise((resolve, reject) => { const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`); socket.addEventListener("open", () => resolve(socket)); socket.addEventListener("error", reject); });
+const waitFor = (socket, predicate) => new Promise((resolve, reject) => { const timer = setTimeout(() => reject(new Error("timeout")), 3000); const onMessage = (event) => { const message = JSON.parse(String(event.data)); if (predicate(message)) { clearTimeout(timer); socket.removeEventListener("message", onMessage); resolve(message); } }; socket.addEventListener("message", onMessage); });
+const a = await open();
+a.send(JSON.stringify({ type: "room:create", name: "ONE", character: "comet" }));
+const first = await waitFor(a, (m) => m.kind === "room");
+const b = await open(); b.send(JSON.stringify({ type: "room:join", code: first.code, name: "TWO", character: "nova" })); await waitFor(b, (m) => m.kind === "room" && m.players.length === 2);
+const c = await open(); c.send(JSON.stringify({ type: "room:join", code: first.code, name: "THREE", character: "warden" })); const joined = await waitFor(c, (m) => m.kind === "room" && m.players.length === 3);
+const d = await open(); d.send(JSON.stringify({ type: "room:join", code: first.code, name: "FOUR", character: "night" })); const rejected = await waitFor(d, (m) => m.kind === "error");
+if (first.code.length !== 5 || joined.players.length !== 3 || !rejected.message.includes("three")) throw new Error("room cap or code test failed");
+console.log(JSON.stringify({ freshCode: first.code, players: joined.players.length, fourthRejected: true }));
+[a,b,c,d].forEach((socket) => socket.close());
+const e = await open(); e.send(JSON.stringify({ type: "room:create", name: "NEW", character: "night" })); const second = await waitFor(e, (m) => m.kind === "room"); if (second.code === first.code) throw new Error("room code was reused"); console.log(JSON.stringify({ secondCode: second.code, uniqueCode: true })); e.close();
