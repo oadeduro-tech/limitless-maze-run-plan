@@ -110,6 +110,13 @@ export default function App() {
         event.preventDefault();
         engine.activateAbility(abilities[event.key]);
       }
+    };
+    window.addEventListener("keydown", onKeyDown, { passive: false });
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [engine, practice, room]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === " " && practice && snapshot?.status !== "running") {
         event.preventDefault();
         startPractice();
@@ -117,7 +124,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKeyDown, { passive: false });
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [engine, practice, room, snapshot?.status]);
+  }, [practice, snapshot?.status]);
 
   const createRoom = () => { setPractice(false); setError(""); setResults(null); transport.createRoom(name, character); };
   const joinRoom = () => { if (roomInput.trim().length !== 5) { setError("Enter a five-character room code."); return; } setPractice(false); setError(""); setResults(null); transport.joinRoom(roomInput.trim(), name, character); };
