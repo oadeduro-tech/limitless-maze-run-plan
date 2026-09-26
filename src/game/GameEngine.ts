@@ -51,6 +51,8 @@ export class GameEngine {
   private lastPublishAt = 0;
   private raf = 0;
   private sequence = 0;
+  private heldDirections: Direction[] = [];
+  private movementEnabled = true;
   private network?: MultiplayerTransport;
   private unsubscribe: Array<() => void> = [];
   private localPlayerId = "";
@@ -135,9 +137,23 @@ export class GameEngine {
   }
 
   setDirection(direction: Direction) {
+    this.heldDirections = [...this.heldDirections.filter((held) => held !== direction), direction];
+    this.movementEnabled = true;
     this.player.direction = direction;
     this.sequence += 1;
     this.network?.sendInput(this.sequence, direction);
+  }
+
+  releaseDirection(direction: Direction) {
+    this.heldDirections = this.heldDirections.filter((held) => held !== direction);
+    const next = this.heldDirections.length ? this.heldDirections[this.heldDirections.length - 1] : undefined;
+    if (next) this.player.direction = next;
+    else this.movementEnabled = false;
+  }
+
+  releaseAllDirections() {
+    this.heldDirections = [];
+    this.movementEnabled = false;
   }
 
   activateFireball() {
@@ -238,6 +254,8 @@ export class GameEngine {
   }
 
   private resetLocalVisuals() {
+    this.heldDirections = [];
+    this.movementEnabled = false;
     this.grid = createMaze();
     this.player = { x: 1.5, y: 1.5, direction: "right", speed: 6.2, energy: 2 };
     this.shards = spawnShards(this.grid, this.player, 32);
@@ -307,7 +325,11 @@ export class GameEngine {
   };
 
   private predictLocalMovement(dt: number) {
-    const velocity = VECTOR[this.player.direction];
+    const direction: Direction | null = this.practiceMode
+      ? (this.heldDirections.length ? this.heldDirections[this.heldDirections.length - 1] : this.movementEnabled ? this.player.direction : null)
+      : this.player.direction;
+    if (!direction) return;
+    const velocity = VECTOR[direction];
     const boost = this.speedBoostUntil > performance.now() ? 2.45 : 1;
     const dx = velocity.x * this.player.speed * boost * dt;
     const dy = velocity.y * this.player.speed * boost * dt;

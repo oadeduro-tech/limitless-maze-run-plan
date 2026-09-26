@@ -99,7 +99,7 @@ export default function App() {
       const direction = directions[event.key];
       if (direction && (practice || room)) {
         event.preventDefault();
-        engine.setDirection(direction);
+        if (!event.repeat) engine.setDirection(direction);
       }
       if ((event.key === "f" || event.key === "F") && (practice || room)) {
         event.preventDefault();
@@ -111,8 +111,22 @@ export default function App() {
         engine.activateAbility(abilities[event.key]);
       }
     };
+    const onKeyUp = (event: KeyboardEvent) => {
+      const direction = directions[event.key];
+      if (direction && (practice || room)) {
+        event.preventDefault();
+        engine.releaseDirection(direction);
+      }
+    };
+    const onBlur = () => engine.releaseAllDirections();
     window.addEventListener("keydown", onKeyDown, { passive: false });
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp, { passive: false });
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+    };
   }, [engine, practice, room]);
 
   useEffect(() => {
