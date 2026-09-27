@@ -323,7 +323,7 @@ async function handle(socket: WebSocket, raw: string, account: Account | null) {
   } catch (error) { send(socket, { kind: "error", message: error instanceof Error ? error.message : "Request rejected." }); }
 }
 
-const dist = join(process.cwd(), "dist");
+const dist = join(process.cwd(), "dist", "public");
 const httpServer = createServer(async (request, response) => {
   const requestPath = request.url?.split("?")[0] || "/";
   if (requestPath === "/health") { response.writeHead(200, { "content-type": "application/json" }); response.end(JSON.stringify({ ok: true, rooms: rooms.size })); return; }
