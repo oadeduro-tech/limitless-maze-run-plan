@@ -5,10 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm run build && tsx server/index.ts",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && esbuild server/index.ts --platform=node --packages=external --bundle --format=esm --outfile=dist/index.js",
     "preview": "vite preview",
     "server": "tsx server/index.ts",
-    "start": "NODE_ENV=production tsx server/index.ts",
+    "start": "NODE_ENV=production node dist/index.js",
     "test": "pnpm run check && pnpm run check:server",
     "check": "tsc -p tsconfig.json --noEmit",
     "check:server": "tsc -p tsconfig.server.json --noEmit"
@@ -27,6 +27,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/ws": "^8.18.1",
+    "esbuild": "^0.25.0",
     "tsx": "^4.23.15"
   }
 }
