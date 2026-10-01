@@ -65,7 +65,7 @@ class Room {
     const player: ServerPlayer = {
       id, name: safeName(name, NAMES[index] || `RUNNER ${index + 1}`), color: COLORS[index], connected: true,
       score: 0, energy: 2, energyCharge: 0, fireballs: 0, gemPickups: 0, fireballGranted: false, hits: 0, speedBoostUntil: 0, invincibleUntil: 0, phaseUntil: 0, shield: false, plasmaShots: 0, empAvailable: true, character, x: spawn.x, y: spawn.y, direction: "right", chain: 0,
-      ws: socket, reconnectToken: token(), lastSequence: -1, overload: 0, speed: 6.2, lastSeen: Date.now(), accountId: account?.id,
+      ws: socket, reconnectToken: token(), lastSequence: -1, overload: 0, speed: 6.6, lastSeen: Date.now(), accountId: account?.id,
     };
     this.players.set(id, player);
     if (!this.ownerId) this.ownerId = id;

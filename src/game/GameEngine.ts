@@ -17,7 +17,7 @@ export class GameEngine {
   private canvas: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
   private grid: Cell[][] = createMaze();
-  private player: Player = { x: 1.5, y: 1.5, direction: "right", speed: 6.2, energy: 2 };
+  private player: Player = { x: 1.5, y: 1.5, direction: "right", speed: 6.6, energy: 2 };
   private renderPlayers = new Map<string, Player & { id: string; name: string; color: string; score: number; chain: number; connected: boolean }>();
   private shards = spawnShards(this.grid, this.player, 32);
   private hazards: Hazard[] = [];
@@ -226,7 +226,7 @@ export class GameEngine {
     const incoming = new Set(snapshot.players.map((p) => p.id));
     snapshot.players.forEach((remote) => {
       const current = this.renderPlayers.get(remote.id);
-      const next = { ...remote, speed: 6.2 };
+      const next = { ...remote, speed: 6.6 };
       if (current && remote.id !== this.localPlayerId) {
         current.x += (remote.x - current.x) * 0.28;
         current.y += (remote.y - current.y) * 0.28;
@@ -257,7 +257,7 @@ export class GameEngine {
     this.heldDirections = [];
     this.movementEnabled = false;
     this.grid = createMaze();
-    this.player = { x: 1.5, y: 1.5, direction: "right", speed: 6.2, energy: 2 };
+    this.player = { x: 1.5, y: 1.5, direction: "right", speed: 6.6, energy: 2 };
     this.shards = spawnShards(this.grid, this.player, 32);
     this.hazards = [
       { x: 11.5, y: 9.5, vx: 0, vy: 0, radius: 0.25, kind: "orb", active: true },
