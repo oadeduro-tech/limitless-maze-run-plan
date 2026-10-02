@@ -37,6 +37,7 @@ export default function App() {
   const [character, setCharacter] = useState<CharacterId>("comet");
   const previousStatus = useRef<Snapshot["status"]>("ready");
   const previousGems = useRef(0);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     localStorage.setItem(PLAYER_NAME_KEY, name);
@@ -105,6 +106,10 @@ export default function App() {
         event.preventDefault();
         engine.activateFireball();
       }
+      if (event.key === "6" && (practice || room)) {
+        event.preventDefault();
+        engine.activateUltraFireball();
+      }
       const abilities: Record<string, Ability> = { "1": "speed", "2": "plasma", "3": "shield", "4": "phase", "5": "emp" };
       if (abilities[event.key] && (practice || room)) {
         event.preventDefault();
@@ -145,6 +150,15 @@ export default function App() {
   const startPractice = () => { setPractice(true); setError(""); setResults(null); engine.startPractice(); };
   const startRound = () => { setError(""); engine.start(); };
   const leaveRoom = () => { setRoom(null); setPractice(false); setResults(null); engine.reset(); };
+  const startBoardSwipe = (event: React.PointerEvent<HTMLCanvasElement>) => { touchStart.current = { x: event.clientX, y: event.clientY }; };
+  const finishBoardSwipe = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const start = touchStart.current;
+    touchStart.current = null;
+    if (!start || phase !== "running") return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(dy) * 1.15) engine.setDirection(dx > 0 ? "right" : "left");
+  };
   const submitAuth = async () => {
     setAuthBusy(true); setAuthError("");
     try {
@@ -186,7 +200,7 @@ export default function App() {
 
       <section className="game-shell">
         <div className="canvas-wrap">
-          <canvas id="game-canvas" aria-label="Limitless Maze Run game board" />
+          <canvas id="game-canvas" aria-label="Limitless Maze Run game board" onPointerDown={startBoardSwipe} onPointerUp={finishBoardSwipe} onPointerCancel={() => { touchStart.current = null; }} />
           {!room && !practice && (
             <div className="overlay">
               <div className="panel">
@@ -237,14 +251,15 @@ export default function App() {
           <div className="panel-heading"><h3>LIVE SCOREBOARD</h3><span className="sync">● {connection === "connected" ? "SYNCED" : connection.toUpperCase()}</span></div>
           <div className="score-list">{ranked.length ? ranked.map((player, index) => <div className={`score-row ${player.name === name ? "me" : ""}`} key={player.id}><span className="rank">P{index + 1}</span><span className="runner"><i style={{ background: player.color }} />{player.name}</span><strong>{String(player.score).padStart(5, "0")}</strong></div>) : <div className="empty">Create or join a room to see synchronized scores.</div>}</div>
           <div className="side-section"><h3>ROOM SYSTEM</h3><p>Each session gets a fresh join code. One server-authoritative simulation keeps positions, energy, hazards, and scores consistent for 1–3 runners.</p><div className="room-meta"><span>ROOM <b>{room?.code ?? "—"}</b></span><span>PLAYERS <b>{room?.players.length ?? 0}/3</b></span></div></div>
-          <div className="side-section"><h3>CONTROLS</h3><p>Move with <b>WASD</b> or arrow keys. On touch devices, use the directional pad.</p><div className="legend"><span><i className="dot player" /> You</span><span><i className="dot shard" /> Energy</span><span><i className="dot hazard" /> Hazard</span></div></div>
-          <div className="powerup-card"><div><b>ARSENAL ONLINE</b><small>F fireball · 1–5 tactical systems</small></div><button disabled={!snapshot?.fireballs} onClick={() => engine.activateFireball()}>FIRE ×{snapshot?.fireballs ?? 0}</button></div>
+          <div className="side-section"><h3>CONTROLS</h3><p>Move with <b>WASD</b> or arrow keys. On phones, swipe left/right on the board or use the directional pad.</p><div className="legend"><span><i className="dot player" /> You</span><span><i className="dot shard" /> Energy</span><span><i className="dot hazard" /> Hazard</span></div></div>
+          <div className="powerup-card"><div><b>ARSENAL ONLINE</b><small>F fireball · 1–5 tactical systems · 6 ultra</small></div><button disabled={!snapshot?.fireballs} onClick={() => engine.activateFireball()}>FIRE ×{snapshot?.fireballs ?? 0}</button></div>
           <div className="ability-grid">
             <button onClick={() => engine.activateAbility("speed")} disabled={!snapshot}>1 SPEED</button>
             <button onClick={() => engine.activateAbility("plasma")} disabled={!snapshot?.plasmaShots}>2 PLASMA ×{snapshot?.plasmaShots ?? 0}</button>
             <button onClick={() => engine.activateAbility("shield")} disabled={!snapshot || snapshot.energyCharge < 100}>3 SHIELD {snapshot?.shield ? "ON" : `${snapshot?.energyCharge ?? 0}%`}</button>
             <button onClick={() => engine.activateAbility("phase")} disabled={!snapshot}>4 PHASE</button>
             <button onClick={() => engine.activateAbility("emp")} disabled={!snapshot?.empAvailable}>5 EMP</button>
+            <button className="ultra-button" onClick={() => engine.activateUltraFireball()} disabled={!snapshot?.ultraFireballs}>6 ULTRA ×{snapshot?.ultraFireballs ?? 0}</button>
           </div>
           {snapshot?.events?.length ? <div className="event-feed">{snapshot.events.map((event, index) => <div key={`${event}-${index}`}>{event}</div>)}</div> : null}
           {room && <button className="secondary" onClick={leaveRoom}>LEAVE ROOM</button>}
@@ -253,7 +268,7 @@ export default function App() {
       </section>
 
       <div className="bottom-bar"><span className="server-pulse" /> FIXED SERVER TICK / 20HZ <span>·</span> RECONNECT GRACE 60S <span>·</span> 1–3 RUNNERS</div>
-      <MobileControls disabled={phase !== "running"} onDirection={(direction: Direction) => engine.setDirection(direction)} />
+      <MobileControls disabled={phase !== "running"} onDirection={(direction: Direction) => engine.setDirection(direction)} onSwipe={(direction) => engine.setDirection(direction)} />
     </main>
   );
 }

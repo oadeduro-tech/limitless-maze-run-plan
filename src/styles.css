@@ -222,6 +222,7 @@ button:disabled {
   align-items: center;
   gap: 6px;
   margin: 14px auto 0;
+  touch-action: none;
 }
 
 .controls > div {
@@ -235,6 +236,8 @@ button:disabled {
   padding: 0;
   touch-action: manipulation;
 }
+
+.ultra-button { color: #fff4c2; background: linear-gradient(135deg, #ff713d, #ffbd45); box-shadow: 0 0 22px rgba(255,113,61,.36); }
 
 @media (max-width: 900px) {
   .app { padding: 18px; }

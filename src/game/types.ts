@@ -48,5 +48,6 @@ export type Snapshot = {
   plasmaShots: number;
   empAvailable: boolean;
   energyCharge: number;
+  ultraFireballs: number;
   events: string[];
 };

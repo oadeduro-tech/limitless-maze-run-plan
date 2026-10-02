@@ -31,7 +31,9 @@ export class GameEngine {
   private loopRunning = false;
   private monsterImage = new Image();
   private fireballFlashUntil = 0;
+  private ultraFireballFlashUntil = 0;
   private fireballs = 0;
+  private ultraFireballs = 0;
   private gemPickups = 0;
   private fireballUnlocked = false;
   private level = 1;
@@ -175,6 +177,21 @@ export class GameEngine {
     this.publish();
   }
 
+  activateUltraFireball() {
+    if (this.ultraFireballs <= 0 || this.phase !== "running") return;
+    this.ultraFireballs -= 1;
+    this.sequence += 1;
+    this.ultraFireballFlashUntil = performance.now() + 520;
+    if (!this.practiceMode) {
+      this.network?.ultraFireball(this.sequence);
+      this.publish();
+      return;
+    }
+    this.hazards.forEach((hazard) => { if (hazard.kind !== "black-gem") hazard.active = false; });
+    this.events = ["ULTRA FIREBALL — VOID WAVE CLEARED", ...this.events].slice(0, 3);
+    this.publish();
+  }
+
   activateAbility(ability: Ability) {
     if (this.phase !== "running") return;
     this.sequence += 1;
@@ -222,6 +239,7 @@ export class GameEngine {
     this.plasmaShots = snapshot.plasmaShots;
     this.empAvailable = snapshot.empAvailable;
     this.energyCharge = snapshot.energyCharge;
+    this.ultraFireballs = snapshot.ultraFireballs;
     this.events = snapshot.events;
     const incoming = new Set(snapshot.players.map((p) => p.id));
     snapshot.players.forEach((remote) => {
@@ -270,7 +288,9 @@ export class GameEngine {
     this.explosionUntil = 0;
     this.practiceElapsedMs = 0;
     this.fireballFlashUntil = 0;
+    this.ultraFireballFlashUntil = 0;
     this.fireballs = 0;
+    this.ultraFireballs = 1;
     this.gemPickups = 0;
     this.fireballUnlocked = false;
     this.level = 1;
@@ -401,6 +421,7 @@ export class GameEngine {
     this.blackGem = null;
     this.blackGemSpawned = false;
     this.fireballs = 3;
+    this.ultraFireballs = 1;
     this.fireballUnlocked = true;
     this.plasmaShots = 5;
     this.empAvailable = true;
@@ -569,6 +590,26 @@ export class GameEngine {
       ctx.stroke();
       ctx.restore();
     }
+    if (this.ultraFireballFlashUntil > performance.now()) {
+      const vector = VECTOR[this.player.direction];
+      const px = ox + this.player.x * scale;
+      const py = oy + this.player.y * scale;
+      const pulse = 1 - Math.max(0, this.ultraFireballFlashUntil - performance.now()) / 520;
+      ctx.save();
+      ctx.strokeStyle = "#fff09a";
+      ctx.shadowColor = "#ff5a36";
+      ctx.shadowBlur = scale * 1.8;
+      ctx.lineWidth = Math.max(8, scale * (.34 - pulse * .08));
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px + vector.x * scale * 7, py + vector.y * scale * 7);
+      ctx.stroke();
+      ctx.fillStyle = "#ff6a3d";
+      ctx.beginPath();
+      ctx.arc(px + vector.x * scale * 7, py + vector.y * scale * 7, scale * (1.05 - pulse * .35), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
     if (this.explosionUntil > performance.now()) {
       const px = ox + this.player.x * scale;
       const py = oy + this.player.y * scale;
@@ -606,6 +647,7 @@ export class GameEngine {
       plasmaShots: this.plasmaShots,
       empAvailable: this.empAvailable,
       energyCharge: this.energyCharge,
+      ultraFireballs: this.ultraFireballs,
       events: this.events,
     });
   }

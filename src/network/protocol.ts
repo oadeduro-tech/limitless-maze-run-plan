@@ -26,6 +26,7 @@ export type AuthoritativePlayer = RoomPlayer & {
   plasmaShots: number;
   empAvailable: boolean;
   energyCharge: number;
+  ultraFireballs: number;
 };
 
 export type AuthoritativeSnapshot = {
@@ -50,6 +51,7 @@ export type AuthoritativeSnapshot = {
   plasmaShots: number;
   empAvailable: boolean;
   energyCharge: number;
+  ultraFireballs: number;
   events: string[];
 };
 
@@ -76,6 +78,7 @@ export type ClientMessage =
   | { type: "room:rematch" }
   | { type: "game:input"; sequence: number; direction: Direction }
   | { type: "game:fireball"; sequence: number }
+  | { type: "game:ultraFireball"; sequence: number }
   | { type: "game:ability"; ability: Ability; sequence: number }
   | { type: "game:heartbeat" };
 

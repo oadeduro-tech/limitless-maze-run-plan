@@ -64,7 +64,7 @@ class Room {
     const spawn = starts[index] || { x: 1.5, y: 1.5 };
     const player: ServerPlayer = {
       id, name: safeName(name, NAMES[index] || `RUNNER ${index + 1}`), color: COLORS[index], connected: true,
-      score: 0, energy: 2, energyCharge: 0, fireballs: 0, gemPickups: 0, fireballGranted: false, hits: 0, speedBoostUntil: 0, invincibleUntil: 0, phaseUntil: 0, shield: false, plasmaShots: 0, empAvailable: true, character, x: spawn.x, y: spawn.y, direction: "right", chain: 0,
+      score: 0, energy: 2, energyCharge: 0, fireballs: 0, ultraFireballs: 1, gemPickups: 0, fireballGranted: false, hits: 0, speedBoostUntil: 0, invincibleUntil: 0, phaseUntil: 0, shield: false, plasmaShots: 0, empAvailable: true, character, x: spawn.x, y: spawn.y, direction: "right", chain: 0,
       ws: socket, reconnectToken: token(), lastSequence: -1, overload: 0, speed: 6.6, lastSeen: Date.now(), accountId: account?.id,
     };
     this.players.set(id, player);
@@ -119,6 +119,23 @@ class Room {
       .filter(({ dx, dy }) => dx * vector.x + dy * vector.y > 0 && Math.abs(dx * vector.y - dy * vector.x) < 1.05)
       .sort((a, b) => Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy))[0];
     if (target) target.hazard.active = false;
+  }
+
+  ultraFireball(playerId: string, sequence: number) {
+    const player = this.players.get(playerId);
+    if (!player || player.eliminated || sequence <= player.lastSequence || this.phase !== "running" || player.ultraFireballs <= 0) return;
+    player.lastSequence = sequence;
+    player.ultraFireballs -= 1;
+    const vector = directionVector[player.direction];
+    this.hazards.forEach((hazard) => {
+      if (hazard.active === false || hazard.kind === "black-gem") return;
+      const dx = hazard.x - player.x;
+      const dy = hazard.y - player.y;
+      const forward = dx * vector.x + dy * vector.y;
+      const lateral = Math.abs(dx * vector.y - dy * vector.x);
+      if (forward > 0 && forward < 7 && lateral < 1.6) hazard.active = false;
+    });
+    this.events = [`${player.name} FIRED ULTRA FIREBALL`, ...this.events].slice(0, 4);
   }
 
   ability(playerId: string, sequence: number, ability: Ability) {
@@ -181,7 +198,7 @@ class Room {
       { x: 5.5, y: 15.5, vx: 1.7, vy: 0, radius: 0.25, kind: "orb", active: true },
       { x: 21.5, y: 16.5, vx: 0, vy: 0, radius: 0.45, kind: "monster", active: false },
     ];
-    Array.from(this.players.values()).forEach((player, index) => { const spawn = starts[index] || starts[0]; player.x = spawn.x; player.y = spawn.y; player.score = 0; player.energy = 2; player.energyCharge = 0; player.fireballs = 0; player.gemPickups = 0; player.fireballGranted = false; player.hits = 0; player.plasmaShots = 5; player.empAvailable = true; player.shield = false; player.speedBoostUntil = 0; player.invincibleUntil = 0; player.phaseUntil = 0; player.chain = 0; player.overload = 0; player.lastSequence = -1; player.direction = "right"; player.eliminated = false; });
+    Array.from(this.players.values()).forEach((player, index) => { const spawn = starts[index] || starts[0]; player.x = spawn.x; player.y = spawn.y; player.score = 0; player.energy = 2; player.energyCharge = 0; player.fireballs = 0; player.ultraFireballs = 1; player.gemPickups = 0; player.fireballGranted = false; player.hits = 0; player.plasmaShots = 5; player.empAvailable = true; player.shield = false; player.speedBoostUntil = 0; player.invincibleUntil = 0; player.phaseUntil = 0; player.chain = 0; player.overload = 0; player.lastSequence = -1; player.direction = "right"; player.eliminated = false; });
     this.serverTick = 0;
     this.level = 1;
     this.trophyUntil = 0;
@@ -203,7 +220,7 @@ class Room {
       { x: 17.5, y: 7.5, vx: 0, vy: 0, radius: 0.27, kind: "orb" as const, active: true },
       { x: 21.5, y: 16.5, vx: 0, vy: 0, radius: 0.45, kind: "monster" as const, active: true },
     ];
-    this.players.forEach((player) => { player.x = 1.5; player.y = 1.5; player.fireballs = 3; player.fireballGranted = true; player.plasmaShots = 5; player.empAvailable = true; player.gemPickups = 0; player.eliminated = false; player.energy = 2; player.energyCharge = 0; player.hits = 0; player.shield = false; });
+    this.players.forEach((player) => { player.x = 1.5; player.y = 1.5; player.fireballs = 3; player.ultraFireballs = 1; player.fireballGranted = true; player.plasmaShots = 5; player.empAvailable = true; player.gemPickups = 0; player.eliminated = false; player.energy = 2; player.energyCharge = 0; player.hits = 0; player.shield = false; });
     this.blackGem = null;
     this.blackGemSpawned = false;
     this.monsterCloned = false;
@@ -263,8 +280,8 @@ class Room {
   private broadcastSnapshots(now: number) {
     const remainingMs = this.phase === "running" ? Math.max(0, this.roundEndsAt - now) : 0;
     this.players.forEach((recipient) => {
-      const players: AuthoritativePlayer[] = Array.from(this.players.values()).map((p) => ({ id: p.id, name: p.name, color: p.color, character: p.character, connected: p.connected, score: p.score, energy: p.energy, energyCharge: p.energyCharge, x: p.x, y: p.y, direction: p.direction, chain: p.chain, speedBoostUntil: p.speedBoostUntil, invincibleUntil: p.invincibleUntil, phaseUntil: p.phaseUntil, shield: p.shield, plasmaShots: p.plasmaShots, empAvailable: p.empAvailable }));
-      const snapshot: AuthoritativeSnapshot = { kind: "snapshot", serverTick: this.serverTick, phase: this.phase, remainingMs, localPlayerId: recipient.id, players, shards: this.shards, hazards: this.hazards, fireballs: recipient.fireballs, gemPickups: recipient.gemPickups, level: this.level, trophyUntil: this.trophyUntil, blackGem: this.blackGem, blackGemSpawned: this.blackGemSpawned, speedBoostUntil: recipient.speedBoostUntil, invincibleUntil: recipient.invincibleUntil, phaseUntil: recipient.phaseUntil, shield: recipient.shield, plasmaShots: recipient.plasmaShots, empAvailable: recipient.empAvailable, energyCharge: recipient.energyCharge, events: this.events };
+      const players: AuthoritativePlayer[] = Array.from(this.players.values()).map((p) => ({ id: p.id, name: p.name, color: p.color, character: p.character, connected: p.connected, score: p.score, energy: p.energy, energyCharge: p.energyCharge, ultraFireballs: p.ultraFireballs, x: p.x, y: p.y, direction: p.direction, chain: p.chain, speedBoostUntil: p.speedBoostUntil, invincibleUntil: p.invincibleUntil, phaseUntil: p.phaseUntil, shield: p.shield, plasmaShots: p.plasmaShots, empAvailable: p.empAvailable }));
+      const snapshot: AuthoritativeSnapshot = { kind: "snapshot", serverTick: this.serverTick, phase: this.phase, remainingMs, localPlayerId: recipient.id, players, shards: this.shards, hazards: this.hazards, fireballs: recipient.fireballs, gemPickups: recipient.gemPickups, level: this.level, trophyUntil: this.trophyUntil, blackGem: this.blackGem, blackGemSpawned: this.blackGemSpawned, speedBoostUntil: recipient.speedBoostUntil, invincibleUntil: recipient.invincibleUntil, phaseUntil: recipient.phaseUntil, shield: recipient.shield, plasmaShots: recipient.plasmaShots, empAvailable: recipient.empAvailable, energyCharge: recipient.energyCharge, ultraFireballs: recipient.ultraFireballs, events: this.events };
       send(recipient.ws, snapshot);
     });
   }
@@ -319,6 +336,7 @@ async function handle(socket: WebSocket, raw: string, account: Account | null) {
     else if (message.type === "room:leave") { room.detach(playerId); socket.close(); }
     else if (message.type === "game:input" && isDirection(message.direction) && Number.isInteger(message.sequence)) room.input(playerId, message.sequence, message.direction);
     else if (message.type === "game:fireball" && Number.isInteger(message.sequence)) room.fireball(playerId, message.sequence);
+    else if (message.type === "game:ultraFireball" && Number.isInteger(message.sequence)) room.ultraFireball(playerId, message.sequence);
     else if (message.type === "game:ability" && Number.isInteger(message.sequence)) room.ability(playerId, message.sequence, message.ability);
   } catch (error) { send(socket, { kind: "error", message: error instanceof Error ? error.message : "Request rejected." }); }
 }

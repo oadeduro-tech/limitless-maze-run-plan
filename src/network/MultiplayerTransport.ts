@@ -82,11 +82,12 @@ export class MultiplayerTransport {
   heartbeat() { this.send({ type: "game:heartbeat" }); }
   sendInput(sequence: number, direction: Direction) { this.send({ type: "game:input", sequence, direction }); }
   fireball(sequence: number) { this.send({ type: "game:fireball", sequence }); }
+  ultraFireball(sequence: number) { this.send({ type: "game:ultraFireball", sequence }); }
   ability(ability: Ability, sequence: number) { this.send({ type: "game:ability", ability, sequence }); }
 
   private send(message: ClientMessage) {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(message));
-    else if (message.type === "room:create" || message.type === "room:join" || message.type === "room:start" || message.type === "room:leave" || message.type === "room:rematch" || message.type === "game:fireball" || message.type === "game:ability") {
+    else if (message.type === "room:create" || message.type === "room:join" || message.type === "room:start" || message.type === "room:leave" || message.type === "room:rematch" || message.type === "game:fireball" || message.type === "game:ultraFireball" || message.type === "game:ability") {
       if (!this.pending.some((queued) => queued.type === message.type && (message.type !== "game:fireball" || queued.type === "game:fireball"))) this.pending.push(message);
     }
   }
